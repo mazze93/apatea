@@ -89,6 +89,45 @@ did not write, in a language it does not run.
   a security tool gets switched off.
 - `targets/aletheia_adapter.py` — the live gate (`ALETHEIA_HOME`).
 
+## Bug variants
+
+`apatea.bugs` asks the same kind of question about a patch: does the fix still
+hold when the defect is reached another way? A case file describes one known bug
+as a template plus axes, and each axis states why the defect should survive that
+change. Every combination runs against the vulnerable and patched builds, and
+optionally a later reference build.
+
+```bash
+cases/sqlite-with-stack/build.sh ~/builds          # three pinned SQLite builds
+PYTHONPATH=src python3 -m apatea.bugs.cli \
+  cases/sqlite-with-stack/case.toml --builds ~/builds --out ~/hunts/sqlite
+```
+
+```
+apatea bugs · sqlite-with-stack · patched=3.30.1-first-fix
+  120 variants → survives×2, closed×69, held×49, rejected×0, inconclusive×0
+  !! stack-overflow@recursion survives the patch in 2 variant(s)
+       nearest the seed: cte=selects_view,source=cte_unused,entry=rename_table
+       on 3.31.0: 0 of 2 still break
+```
+
+The survivor is CVE-2019-19645, a separate SQLite bug: its upstream fix alone
+closes both variants. **This validates the machinery, not its power to discover.**
+The axes were written by someone who already knew the later bugs.
+
+- Exit codes: `0` the fix held, `1` something survived, `2` could not run, or a
+  variant was inconclusive.
+- The run refuses to start unless the seed breaks the vulnerable build, is fixed
+  in the others, and a benign input passes everywhere.
+- A survivor is a lead. It must repeat three times to be listed, and it still
+  needs a person to establish cause, novelty and impact.
+- **This repository is public.** A case marked `undisclosed` will not load from
+  inside it, and results are never written here. Keep both in a private repo.
+- A case names the program it runs, so only run cases you have read.
+- Inputs are text on standard input. Binary formats need another expander.
+
+See `docs/adr/ADR-0002-bug-variants.md`.
+
 ## What its own first runs found
 
 Three runs, three corrections — two of them to **apatea itself**, which is the

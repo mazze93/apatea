@@ -54,7 +54,27 @@ jobs:
       - name: the fixed reference MUST be clean
         run: PYTHONPATH=src:. python3 -m apatea.cli --target fixed
 
-  # Not hermetic, on purpose: the two jobs above prove apatea still works with
+  # The same validation condition for the bug-variant runner, on real software:
+  # starting from one patched SQLite bug, it must reach the related bug that the
+  # first patch missed, and must see that the later release closes it.
+  finds-what-the-first-fix-missed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with: { python-version: "3.13" }
+      - run: cases/sqlite-with-stack/build.sh "$RUNNER_TEMP/builds"
+      - name: exactly the known survivor
+        run: |
+          status=0
+          PYTHONPATH=src python3 -m apatea.bugs.cli cases/sqlite-with-stack/case.toml \
+            --builds "$RUNNER_TEMP/builds" | tee "$RUNNER_TEMP/out.txt" || status=${PIPESTATUS[0]}
+          [ "$status" -eq 1 ] || { echo "::error::expected survivors (exit 1), got exit $status"; exit 1; }
+          grep -q "survives×2," "$RUNNER_TEMP/out.txt"
+          grep -q "stack-overflow@recursion survives the patch in 2" "$RUNNER_TEMP/out.txt"
+          grep -q "on 3.31.0: 0 of 2 still break" "$RUNNER_TEMP/out.txt"
+
+  # Not hermetic, on purpose: the two reference jobs above prove apatea still works with
   # aletheia nowhere in sight; this one proves the seed contract with the gate
   # as it stands on aletheia main. The register-seed tests skip without a
   # corpus, so this is the only place a moved or renamed eval corpus fails a

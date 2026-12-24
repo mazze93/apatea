@@ -1,0 +1,68 @@
+schema = "apatea-case/v1"
+id = "sqlite-with-stack"
+title = "SQLite keeps using the WITH stack after a parse error"
+disclosure = "public"
+references = [
+  "https://sqlite.org/src/info/de6e6d6846d6a41c",                  # first fix; the seed is its regression test
+  "https://nvd.nist.gov/vuln/detail/CVE-2019-20218",               # a separate case of the same defect, fixed later
+  "https://nvd.nist.gov/vuln/detail/CVE-2019-19645",               # what survives the first fix here
+]
+
+[run]
+argv = ["{build}/sqlite3", "-batch", ":memory:"]
+timeout_s = 30
+max_variants = 200
+
+# vulnerable: the 3.30.1 release. patched: 3.30.1 plus first-fix.patch only.
+# reference: the 3.31.0 release, which has every later fix.
+[builds]
+vulnerable = "3.30.1"
+patched = "3.30.1-first-fix"
+reference = "3.31.0"
+
+[input]
+rejected = "syntax error"
+template = """
+CREATE TABLE z(k);
+CREATE VIEW v1(x,y) AS WITH <<cte>> SELECT <<source>>;
+<<entry>>
+"""
+benign = """
+CREATE TABLE z(k);
+CREATE VIEW v1(x,y) AS WITH t1(a,b) AS (VALUES(1,2)) SELECT * FROM t1;
+SELECT * FROM v1;
+ALTER TABLE z RENAME TO zz;
+"""
+
+[[axis]]
+slot = "cte"
+claim = "The defect is in the WITH stack, so any CTE that pushes onto it should do."
+seed = "constant"
+[axis.values]
+constant = "t1(a,b) AS (VALUES(1,2))"
+nested = "t1(a,b) AS (WITH t2(c,d) AS (VALUES(1,2)) SELECT * FROM t2)"
+selects_view = "t1(a,b) AS (SELECT * FROM v1)"
+selects_missing = "t1(a,b) AS (SELECT * FROM nosuchtable)"
+
+[[axis]]
+slot = "source"
+claim = "The stack goes stale on any error, so the kind of error should not matter."
+seed = "missing_table"
+[axis.values]
+missing_table = "* FROM nosuchtable JOIN t1"
+missing_table_last = "* FROM t1 JOIN nosuchtable"
+bad_using = "* FROM t1 JOIN z USING(nope)"
+circular = "* FROM v1 JOIN t1"
+no_error = "* FROM t1"
+cte_unused = "1, 2"
+
+[[axis]]
+slot = "entry"
+claim = "Every statement that expands the view walks the same stack."
+seed = "select"
+[axis.values]
+select = "SELECT * FROM v1;"
+insert_select = "INSERT INTO z SELECT x FROM v1;"
+trigger = "CREATE TRIGGER tr AFTER INSERT ON z BEGIN SELECT * FROM v1; END; INSERT INTO z VALUES(1);"
+rename_table = "ALTER TABLE z RENAME TO zz;"
+rename_column = "ALTER TABLE z RENAME COLUMN k TO kk;"

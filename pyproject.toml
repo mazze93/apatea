@@ -19,6 +19,7 @@ dependencies = []
 
 [project.scripts]
 apatea = "apatea.cli:main"
+apatea-bugs = "apatea.bugs.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

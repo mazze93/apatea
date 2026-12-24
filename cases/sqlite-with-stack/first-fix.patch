@@ -1,0 +1,29 @@
+SQLite check-in de6e6d6846d6a41c (2019-11-09): "Make sure the WITH stack in the
+Parse object is disabled following an error." SQLite is in the public domain.
+
+The two source hunks of that check-in, retargeted from src/select.c and
+src/util.c to the sqlite3.c amalgamation. Text taken from Ubuntu's
+sqlite3 3.29.0-2ubuntu0.3, debian/patches/CVE-2019-20218-pre1.patch.
+
+--- a/sqlite3.c
++++ b/sqlite3.c
+@@ -4645,6 +4645,9 @@ static int withExpand(
+   With *pWith;                    /* WITH clause that pCte belongs to */
+ 
+   assert( pFrom->pTab==0 );
++  if( pParse->nErr ){
++    return SQLITE_ERROR;
++  }
+ 
+   pCte = searchWith(pParse->pWith, pFrom, &pWith);
+   if( pCte ){
+--- a/sqlite3.c
++++ b/sqlite3.c
+@@ -192,6 +192,7 @@ void sqlite3ErrorMsg(Parse *pParse, cons
+     sqlite3DbFree(db, pParse->zErrMsg);
+     pParse->zErrMsg = zMsg;
+     pParse->rc = SQLITE_ERROR;
++    pParse->pWith = 0;
+   }
+ }
+ 
