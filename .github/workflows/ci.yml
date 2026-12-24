@@ -68,7 +68,8 @@ jobs:
         run: |
           status=0
           PYTHONPATH=src python3 -m apatea.bugs.cli cases/sqlite-with-stack/case.toml \
-            --builds "$RUNNER_TEMP/builds" | tee "$RUNNER_TEMP/out.txt" || status=${PIPESTATUS[0]}
+            --builds "$RUNNER_TEMP/builds" > "$RUNNER_TEMP/out.txt" || status=$?
+          cat "$RUNNER_TEMP/out.txt"
           [ "$status" -eq 1 ] || { echo "::error::expected survivors (exit 1), got exit $status"; exit 1; }
           grep -q "survives×2," "$RUNNER_TEMP/out.txt"
           grep -q "stack-overflow@recursion survives the patch in 2" "$RUNNER_TEMP/out.txt"
